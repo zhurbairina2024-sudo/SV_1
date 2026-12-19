@@ -1,0 +1,620 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Настройки рабочего пространства супервайзера продаж",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID владельца рабочего пространства"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["KZT", "RUB", "USD"],
+          "description": "Валюта отображения сумм"
+        },
+        "activePeriod": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+          "description": "Активный отчётный период в формате YYYY-MM"
+        },
+        "repsInitialized": {
+          "type": "boolean",
+          "description": "Флаг однократного создания стартового списка торговых представителей"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Время создания (request.time)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Время последнего обновления (request.time)"
+        }
+      },
+      "required": ["ownerId", "currency", "activePeriod", "repsInitialized", "createdAt", "updatedAt"]
+    },
+    "SalesRep": {
+      "title": "SalesRep",
+      "description": "Торговый представитель отдела продаж",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "defaultPlan": {
+          "type": "number"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "fullName", "defaultPlan", "sortOrder", "active", "createdAt", "updatedAt"]
+    },
+    "SalesPlan": {
+      "title": "SalesPlan",
+      "description": "Месячный план продаж по торговому представителю",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "repId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "repName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "period": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "repId", "repName", "period", "amount", "createdAt", "updatedAt"]
+    },
+    "SaleRecord": {
+      "title": "SaleRecord",
+      "description": "Запись о продажах (из Excel или добавленная вручную)",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "repId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "repName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "productGroup": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "amount": {
+          "type": "number"
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "period": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+        },
+        "weekOfMonth": {
+          "type": "number"
+        },
+        "importBatchId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "repId",
+        "repName",
+        "clientName",
+        "productGroup",
+        "amount",
+        "quantity",
+        "date",
+        "period",
+        "weekOfMonth",
+        "importBatchId",
+        "createdAt"
+      ]
+    },
+    "ReceivableRecord": {
+      "title": "ReceivableRecord",
+      "description": "Запись о дебиторской задолженности клиента",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "repId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "repName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "debtAmount": {
+          "type": "number"
+        },
+        "overdueDays": {
+          "type": "number"
+        },
+        "lastPaymentDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "shipmentDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "period": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+        },
+        "importBatchId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "repId",
+        "repName",
+        "clientName",
+        "debtAmount",
+        "overdueDays",
+        "lastPaymentDate",
+        "period",
+        "importBatchId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClientRecord": {
+      "title": "ClientRecord",
+      "description": "Справочник клиентов отдела продаж",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "repId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "repName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "lastOrderDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "repId", "repName", "lastOrderDate", "createdAt", "updatedAt"]
+    },
+    "ImportBatch": {
+      "title": "ImportBatch",
+      "description": "Журнал загруженных файлов Excel",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "importType": {
+          "type": "string",
+          "enum": ["sales", "receivables", "plans", "clients", "trends"]
+        },
+        "period": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+        },
+        "rowCount": {
+          "type": "number"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "fileName", "importType", "period", "rowCount", "totalAmount", "createdAt"]
+    },
+    "TrendRecord": {
+      "title": "TrendRecord",
+      "description": "Агрегированные недельные продажи для модуля Линия тренда",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weekIndex": {
+          "type": "number"
+        },
+        "weekLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "repId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "repName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["aray", "cheese", "fish", "other", "russia"]
+        },
+        "subKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "subLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "number"
+        },
+        "kg": {
+          "type": "number"
+        },
+        "period": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+        },
+        "importBatchId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "weekIndex",
+        "weekLabel",
+        "repId",
+        "repName",
+        "category",
+        "subKey",
+        "subLabel",
+        "amount",
+        "kg",
+        "period",
+        "importBatchId",
+        "createdAt"
+      ]
+    },
+    "DebtControlRecord": {
+      "title": "DebtControlRecord",
+      "description": "Постоянная карточка контроля дебиторской задолженности клиента (раздел Планёрка)",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "repId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "repName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "currentDebt": { "type": "number" },
+        "previousDebt": { "type": "number" },
+        "lastShipmentDate": { "type": "string", "maxLength": 10 },
+        "invoicesCount": { "type": "number" },
+        "overdueDays": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["new", "in_work", "promised", "partial", "paid", "overdue", "recheck", "problem"]
+        },
+        "comment": { "type": "string", "maxLength": 1000 },
+        "repReply": { "type": "string", "maxLength": 1000 },
+        "unpaidReason": { "type": "string", "maxLength": 500 },
+        "promisedPaymentDate": { "type": "string", "maxLength": 10 },
+        "actualPaymentDate": { "type": "string", "maxLength": 10 },
+        "promiseBroken": { "type": "boolean" },
+        "promiseOverdueDays": { "type": "number" },
+        "promiseCount": { "type": "number" },
+        "brokenPromisesCount": { "type": "number" },
+        "overdueUploadsCount": { "type": "number" },
+        "discussedInMeeting": { "type": "boolean" },
+        "lastDiscussedDate": { "type": "string", "maxLength": 10 },
+        "lastUploadDate": { "type": "string", "maxLength": 10 },
+        "lastUploadPeriod": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+        },
+        "lastUpdatedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "clientKey",
+        "clientName",
+        "repId",
+        "repName",
+        "currentDebt",
+        "previousDebt",
+        "lastShipmentDate",
+        "invoicesCount",
+        "overdueDays",
+        "status",
+        "comment",
+        "repReply",
+        "unpaidReason",
+        "promisedPaymentDate",
+        "actualPaymentDate",
+        "promiseBroken",
+        "promiseOverdueDays",
+        "promiseCount",
+        "brokenPromisesCount",
+        "overdueUploadsCount",
+        "discussedInMeeting",
+        "lastDiscussedDate",
+        "lastUploadDate",
+        "lastUploadPeriod",
+        "lastUpdatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DebtHistoryEvent": {
+      "title": "DebtHistoryEvent",
+      "description": "Неизменяемая история изменений, комментариев, обещаний и загрузок по клиенту",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "controlId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "repName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "upload",
+            "comment",
+            "rep_reply",
+            "reason",
+            "promise",
+            "promise_broken",
+            "promise_fulfilled",
+            "status_change",
+            "payment",
+            "meeting"
+          ]
+        },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "details": { "type": "string", "maxLength": 1200 },
+        "debtAmount": { "type": "number" },
+        "previousStatus": { "type": "string", "maxLength": 40 },
+        "newStatus": { "type": "string", "maxLength": 40 },
+        "promisedDate": { "type": "string", "maxLength": 10 },
+        "eventDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "controlId",
+        "clientName",
+        "repName",
+        "eventType",
+        "summary",
+        "details",
+        "debtAmount",
+        "previousStatus",
+        "newStatus",
+        "promisedDate",
+        "eventDate",
+        "actorName",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Настройки рабочего пространства пользователя"
+    },
+    "/users/{userId}/reps/{repId}": {
+      "schema": { "$ref": "#/entities/SalesRep" },
+      "description": "Торговые представители супервайзера"
+    },
+    "/users/{userId}/plans/{planId}": {
+      "schema": { "$ref": "#/entities/SalesPlan" },
+      "description": "Месячные планы продаж по представителям"
+    },
+    "/users/{userId}/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/SaleRecord" },
+      "description": "Детализация продаж из Excel"
+    },
+    "/users/{userId}/receivables/{debtId}": {
+      "schema": { "$ref": "#/entities/ReceivableRecord" },
+      "description": "Записи дебиторской задолженности"
+    },
+    "/users/{userId}/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/ClientRecord" },
+      "description": "Справочник клиентов"
+    },
+    "/users/{userId}/imports/{importId}": {
+      "schema": { "$ref": "#/entities/ImportBatch" },
+      "description": "История импортов Excel"
+    },
+    "/users/{userId}/trends/{trendId}": {
+      "schema": { "$ref": "#/entities/TrendRecord" },
+      "description": "Недельные агрегаты для модуля Линия тренда"
+    },
+    "/users/{userId}/debtControls/{controlId}": {
+      "schema": { "$ref": "#/entities/DebtControlRecord" },
+      "description": "Постоянные карточки контроля дебиторской задолженности (Планёрка)"
+    },
+    "/users/{userId}/debtHistory/{eventId}": {
+      "schema": { "$ref": "#/entities/DebtHistoryEvent" },
+      "description": "Неизменяемая история работы с долгами клиентов"
+    }
+  }
+}

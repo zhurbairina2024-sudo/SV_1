@@ -1,0 +1,6 @@
+{
+  "name": "BIZON Sales Control",
+  "description": "Внутренняя панель супервайзера отдела продаж: контроль планов, загрузка Excel, дебиторская задолженность, торговые представители и аналитика.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

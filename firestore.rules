@@ -1,0 +1,448 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidPeriod(val) {
+      return val is string && val.size() == 7 && val.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function isValidOptionalDateString(val) {
+      return val is string && (val == '' || (val.size() == 10 && val.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')));
+    }
+
+    function isValidCurrency(val) {
+      return val is string && val in ['KZT', 'RUB', 'USD'];
+    }
+
+    function isValidImportType(val) {
+      return val is string && val in ['sales', 'receivables', 'plans', 'clients', 'trends'];
+    }
+
+    function isValidFiniteNumber(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserWorkspace(data, userId) {
+      return data.keys().hasAll(['ownerId', 'currency', 'activePeriod', 'repsInitialized', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'currency', 'activePeriod', 'repsInitialized', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && isValidCurrency(data.currency)
+        && isValidPeriod(data.activePeriod)
+        && data.repsInitialized is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSalesRep(data, userId) {
+      return data.keys().hasAll(['ownerId', 'fullName', 'defaultPlan', 'sortOrder', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'fullName', 'defaultPlan', 'sortOrder', 'active', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && isValidFiniteNumber(data.defaultPlan, 0, 100000000000)
+        && isValidFiniteNumber(data.sortOrder, 0, 10000)
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSalesPlan(data, userId) {
+      return data.keys().hasAll(['ownerId', 'repId', 'repName', 'period', 'amount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'repId', 'repName', 'period', 'amount', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.repId is string && isValidId(data.repId)
+        && data.repName is string && data.repName.size() >= 1 && data.repName.size() <= 120
+        && isValidPeriod(data.period)
+        && isValidFiniteNumber(data.amount, 0, 100000000000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSaleRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'repId', 'repName', 'clientName', 'productGroup',
+          'amount', 'quantity', 'date', 'period', 'weekOfMonth', 'importBatchId', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'repId', 'repName', 'clientName', 'productGroup',
+          'amount', 'quantity', 'date', 'period', 'weekOfMonth', 'importBatchId', 'createdAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.repId is string && isValidId(data.repId)
+        && data.repName is string && data.repName.size() >= 1 && data.repName.size() <= 120
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 180
+        && data.productGroup is string && data.productGroup.size() >= 1 && data.productGroup.size() <= 150
+        && isValidFiniteNumber(data.amount, -100000000000, 100000000000)
+        && isValidFiniteNumber(data.quantity, -10000000, 10000000)
+        && isValidDateString(data.date)
+        && isValidPeriod(data.period)
+        && isValidFiniteNumber(data.weekOfMonth, 1, 5)
+        && data.importBatchId is string && isValidId(data.importBatchId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReceivableRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'repId', 'repName', 'clientName', 'debtAmount',
+          'overdueDays', 'lastPaymentDate', 'period', 'importBatchId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'repId', 'repName', 'clientName', 'debtAmount',
+          'overdueDays', 'lastPaymentDate', 'period', 'importBatchId', 'createdAt', 'updatedAt',
+          'shipmentDate', 'invoiceNumber'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.repId is string && isValidId(data.repId)
+        && data.repName is string && data.repName.size() >= 1 && data.repName.size() <= 120
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 180
+        && isValidFiniteNumber(data.debtAmount, 0, 100000000000)
+        && isValidFiniteNumber(data.overdueDays, 0, 36500)
+        && isValidOptionalDateString(data.lastPaymentDate)
+        && (!('shipmentDate' in data) || isValidOptionalDateString(data.shipmentDate))
+        && (!('invoiceNumber' in data) || (data.invoiceNumber is string && data.invoiceNumber.size() <= 120))
+        && isValidPeriod(data.period)
+        && data.importBatchId is string && isValidId(data.importBatchId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClientRecord(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'repId', 'repName', 'lastOrderDate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'repId', 'repName', 'lastOrderDate', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 180
+        && data.repId is string && isValidId(data.repId)
+        && data.repName is string && data.repName.size() >= 1 && data.repName.size() <= 120
+        && isValidOptionalDateString(data.lastOrderDate)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidImportBatch(data, userId) {
+      return data.keys().hasAll(['ownerId', 'fileName', 'importType', 'period', 'rowCount', 'totalAmount', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'fileName', 'importType', 'period', 'rowCount', 'totalAmount', 'createdAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && isValidImportType(data.importType)
+        && isValidPeriod(data.period)
+        && isValidFiniteNumber(data.rowCount, 0, 100000)
+        && isValidFiniteNumber(data.totalAmount, -100000000000, 100000000000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDebtStatus(val) {
+      return val is string && val in ['new', 'in_work', 'promised', 'partial', 'paid', 'overdue', 'recheck', 'problem'];
+    }
+
+    function isValidDebtHistoryEventType(val) {
+      return val is string && val in [
+        'upload', 'comment', 'rep_reply', 'reason', 'promise',
+        'promise_broken', 'promise_fulfilled', 'status_change', 'payment', 'meeting'
+      ];
+    }
+
+    function isValidDebtControlRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'clientKey', 'clientName', 'repId', 'repName',
+          'currentDebt', 'previousDebt', 'lastShipmentDate', 'invoicesCount', 'overdueDays',
+          'status', 'comment', 'repReply', 'unpaidReason',
+          'promisedPaymentDate', 'actualPaymentDate', 'promiseBroken', 'promiseOverdueDays',
+          'promiseCount', 'brokenPromisesCount', 'overdueUploadsCount',
+          'discussedInMeeting', 'lastDiscussedDate', 'lastUploadDate', 'lastUploadPeriod',
+          'lastUpdatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'clientKey', 'clientName', 'repId', 'repName',
+          'currentDebt', 'previousDebt', 'lastShipmentDate', 'invoicesCount', 'overdueDays',
+          'status', 'comment', 'repReply', 'unpaidReason',
+          'promisedPaymentDate', 'actualPaymentDate', 'promiseBroken', 'promiseOverdueDays',
+          'promiseCount', 'brokenPromisesCount', 'overdueUploadsCount',
+          'discussedInMeeting', 'lastDiscussedDate', 'lastUploadDate', 'lastUploadPeriod',
+          'lastUpdatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.clientKey is string && data.clientKey.size() >= 1 && data.clientKey.size() <= 180
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 180
+        && data.repId is string && isValidId(data.repId)
+        && data.repName is string && data.repName.size() >= 1 && data.repName.size() <= 120
+        && isValidFiniteNumber(data.currentDebt, 0, 100000000000)
+        && isValidFiniteNumber(data.previousDebt, 0, 100000000000)
+        && isValidOptionalDateString(data.lastShipmentDate)
+        && isValidFiniteNumber(data.invoicesCount, 0, 100000)
+        && isValidFiniteNumber(data.overdueDays, 0, 36500)
+        && isValidDebtStatus(data.status)
+        && data.comment is string && data.comment.size() <= 1000
+        && data.repReply is string && data.repReply.size() <= 1000
+        && data.unpaidReason is string && data.unpaidReason.size() <= 500
+        && isValidOptionalDateString(data.promisedPaymentDate)
+        && isValidOptionalDateString(data.actualPaymentDate)
+        && data.promiseBroken is bool
+        && isValidFiniteNumber(data.promiseOverdueDays, 0, 36500)
+        && isValidFiniteNumber(data.promiseCount, 0, 10000)
+        && isValidFiniteNumber(data.brokenPromisesCount, 0, 10000)
+        && isValidFiniteNumber(data.overdueUploadsCount, 0, 10000)
+        && data.discussedInMeeting is bool
+        && isValidOptionalDateString(data.lastDiscussedDate)
+        && isValidOptionalDateString(data.lastUploadDate)
+        && isValidPeriod(data.lastUploadPeriod)
+        && data.lastUpdatedBy is string && data.lastUpdatedBy.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDebtHistoryEvent(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'controlId', 'clientName', 'repName', 'eventType',
+          'summary', 'details', 'debtAmount', 'previousStatus', 'newStatus',
+          'promisedDate', 'eventDate', 'actorName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'controlId', 'clientName', 'repName', 'eventType',
+          'summary', 'details', 'debtAmount', 'previousStatus', 'newStatus',
+          'promisedDate', 'eventDate', 'actorName', 'createdAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.controlId is string && isValidId(data.controlId)
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 180
+        && data.repName is string && data.repName.size() >= 1 && data.repName.size() <= 120
+        && isValidDebtHistoryEventType(data.eventType)
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 600
+        && data.details is string && data.details.size() <= 1200
+        && isValidFiniteNumber(data.debtAmount, 0, 100000000000)
+        && data.previousStatus is string && data.previousStatus.size() <= 40
+        && data.newStatus is string && data.newStatus.size() <= 40
+        && isValidOptionalDateString(data.promisedDate)
+        && isValidDateString(data.eventDate)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTrendRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'weekIndex', 'weekLabel', 'repId', 'repName',
+          'category', 'subKey', 'subLabel', 'amount', 'kg', 'period',
+          'importBatchId', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'weekIndex', 'weekLabel', 'repId', 'repName',
+          'category', 'subKey', 'subLabel', 'amount', 'kg', 'period',
+          'importBatchId', 'createdAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && isValidFiniteNumber(data.weekIndex, 1, 520)
+        && data.weekLabel is string && data.weekLabel.size() >= 1 && data.weekLabel.size() <= 80
+        && data.repId is string && isValidId(data.repId)
+        && data.repName is string && data.repName.size() >= 1 && data.repName.size() <= 120
+        && data.category is string && data.category in ['aray', 'cheese', 'fish', 'other', 'russia']
+        && data.subKey is string && data.subKey.size() >= 1 && data.subKey.size() <= 60
+        && data.subLabel is string && data.subLabel.size() >= 1 && data.subLabel.size() <= 120
+        && isValidFiniteNumber(data.amount, -100000000000, 100000000000)
+        && isValidFiniteNumber(data.kg, -10000000, 10000000)
+        && isValidPeriod(data.period)
+        && data.importBatchId is string && isValidId(data.importBatchId)
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Match Blocks ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['currency', 'activePeriod', 'repsInitialized', 'updatedAt']);
+      allow delete: if false;
+
+      // Sales Representatives
+      match /reps/{repId} {
+        allow get: if isValidId(userId) && isValidId(repId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(repId)
+          && isOwner(userId)
+          && isValidSalesRep(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(repId)
+          && isOwner(userId)
+          && isValidSalesRep(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'defaultPlan', 'sortOrder', 'active', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(repId) && isOwner(userId);
+      }
+
+      // Monthly Sales Plans
+      match /plans/{planId} {
+        allow get: if isValidId(userId) && isValidId(planId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(planId)
+          && isOwner(userId)
+          && isValidSalesPlan(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(planId)
+          && isOwner(userId)
+          && isValidSalesPlan(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().repId == existing().repId
+          && incoming().period == existing().period
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['repName', 'amount', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(planId) && isOwner(userId);
+      }
+
+      // Sales Records
+      match /sales/{saleId} {
+        allow get: if isValidId(userId) && isValidId(saleId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(saleId)
+          && isOwner(userId)
+          && isValidSaleRecord(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(saleId) && isOwner(userId);
+      }
+
+      // Accounts Receivable Records
+      match /receivables/{debtId} {
+        allow get: if isValidId(userId) && isValidId(debtId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(debtId)
+          && isOwner(userId)
+          && isValidReceivableRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(debtId)
+          && isOwner(userId)
+          && isValidReceivableRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'repId', 'repName', 'clientName', 'debtAmount', 'overdueDays', 'lastPaymentDate',
+            'shipmentDate', 'invoiceNumber', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(debtId) && isOwner(userId);
+      }
+
+      // Clients Directory
+      match /clients/{clientId} {
+        allow get: if isValidId(userId) && isValidId(clientId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(clientId)
+          && isOwner(userId)
+          && isValidClientRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(clientId)
+          && isOwner(userId)
+          && isValidClientRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'repId', 'repName', 'lastOrderDate', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(clientId) && isOwner(userId);
+      }
+
+      // Excel Import Audit Log
+      match /imports/{importId} {
+        allow get: if isValidId(userId) && isValidId(importId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(importId)
+          && isOwner(userId)
+          && isValidImportBatch(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(importId) && isOwner(userId);
+      }
+
+      // Weekly Trend Analytics Records (legacy)
+      match /trends/{trendId} {
+        allow get: if isValidId(userId) && isValidId(trendId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(trendId)
+          && isOwner(userId)
+          && isValidTrendRecord(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(trendId) && isOwner(userId);
+      }
+
+      // Permanent Debt Control Cards (Планёрка) — never deleted on Excel re-imports
+      match /debtControls/{controlId} {
+        allow get: if isValidId(userId) && isValidId(controlId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(controlId)
+          && isOwner(userId)
+          && isValidDebtControlRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(controlId)
+          && isOwner(userId)
+          && isValidDebtControlRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().clientKey == existing().clientKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
+
+      // Immutable Append-Only Debt History (Планёрка) — never modified or deleted
+      match /debtHistory/{eventId} {
+        allow get: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(eventId)
+          && isOwner(userId)
+          && isValidDebtHistoryEvent(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}
