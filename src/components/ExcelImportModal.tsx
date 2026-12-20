@@ -226,6 +226,8 @@ export function ExcelImportModal({
           setSaving(false);
           return;
         }
+
+        console.log('ПЛАНЫ:', result.planRows);
         const res = await importPlansBatch(
           uid,
           result.fileName,
