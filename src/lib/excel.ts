@@ -112,7 +112,8 @@ export function autoDetectMapping(headers: string[], importType: ImportType): Co
       : ['rep', 'client', 'date'];
 
   const normalizedHeaders = headers.map((h) => ({ raw: h, norm: normalizeText(h) }));
-
+console.log('ИЩЕМ:', rawName, 'НОРМ:', norm);
+console.log('ТОРГОВЫЕ:', reps.map(r => normalizeText(r.fullName)));
   // Pass 1: exact match
   for (const field of desiredFields) {
     const keywords = FIELD_KEYWORDS[field];
