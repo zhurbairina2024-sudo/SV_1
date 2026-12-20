@@ -172,7 +172,19 @@ export function RepsView({
       setSavingPlan(false);
     }
   };
+const handleDeleteRep = async (rep: RepSummary) => {
+  const ok = window.confirm(`Удалить торгового представителя «${rep.fullName}»?`);
+  if (!ok) return;
 
+  try {
+    await deleteSalesRep(uid, rep.repId);
+    await onRefresh();
+    onNotify(`ТП «${rep.fullName}» удалён`);
+  } catch (error) {
+    console.error(error);
+    onNotify('Не удалось удалить торгового представителя');
+  }
+};
   const handleAddRep = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newName.trim().length < 2) return;
