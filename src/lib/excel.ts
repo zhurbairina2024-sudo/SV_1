@@ -215,6 +215,7 @@ export function parseIsoDate(raw: unknown, fallbackPeriod?: string): string {
 
 export function isExcludedRep(rawName: string): boolean {
   const norm = normalizeText(rawName);
+  console.log('ПОИСК ТП:', rawName, '→', norm);
   if (!norm) return false;
   return EXCLUDED_REP_KEYWORDS.some((kw) => {
     const re = new RegExp(`(?:^|[^а-яёa-z])${kw}`, 'i');
@@ -224,6 +225,7 @@ export function isExcludedRep(rawName: string): boolean {
 
 export function findRepAliasRule(rawName: string): RepAliasRule | null {
   const norm = normalizeText(rawName);
+  console.log('ПОИСК ТП:', rawName, '→', norm);
   if (!norm) return null;
   for (const rule of REP_ALIAS_RULES) {
     const matched = rule.aliasKeywords.some((kw) => {
@@ -262,6 +264,7 @@ export function resolveCanonicalRep(
 
 export function matchSalesRep(rawName: string, reps: SalesRep[]): SalesRep | null {
   const norm = normalizeText(rawName);
+  console.log('ПОИСК ТП:', rawName, '→', norm);
   if (!norm) return null;
 
   // 0) Route transfer consolidation rules (highest priority)
