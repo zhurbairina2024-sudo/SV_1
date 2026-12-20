@@ -1580,6 +1580,10 @@ function parsePlansAuto(
     }
     const alias = findRepAliasRule(cleaned);
     const matched = matchSalesRep(cleaned, reps);
+    if (!matched) {
+  console.log('НЕ НАЙДЕН ТП:', JSON.stringify(cleaned));
+  continue;
+}
     if (!matched) continue;
     if (alias) mergedAliases.set(alias.displayAlias, matched.fullName);
     const amount = Math.max(0, getRowAmount(row, cols.amountCol));
